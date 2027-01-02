@@ -60,9 +60,25 @@ struct L10n {
 
     var promptPlaceholder: String {
         switch lang {
-        case .indonesian: return "Perintah bot: misal 'Kartun 3D kucing astronot nyasar di Mars'..."
-        case .english: return "Command bot: e.g. '3D cartoon astronaut cat lost on Mars'..."
-        case .korean: return "명령 입력: 예) '화성에서 길 잃은 우주비행사 고양이 3D 만화'..."
+        case .indonesian: return "Perintah bot / tempel lirik lagu (misal: lagu Indo -> kartun Korea)..."
+        case .english: return "Command bot or paste song lyrics (e.g. Indonesian song -> Korean 3D MV)..."
+        case .korean: return "명령 또는 노래 가사 입력 (예: 인도네시아 노래 -> 한국어 3D 만화)..."
+        }
+    }
+
+    var importSongButton: String {
+        switch lang {
+        case .indonesian: return "Pilih Lagu (MP3/M4A)"
+        case .english: return "Import Song (MP3/M4A)"
+        case .korean: return "노래 파일 선택 (MP3/M4A)"
+        }
+    }
+
+    var songModeNotice: String {
+        switch lang {
+        case .indonesian: return "Mode MV Lagu: Tempel lirik/judul lagu Indo (atau import MP3) + pilih bahasa output 🇰🇷 KR / 🇺🇸 EN / 🇮🇩 ID!"
+        case .english: return "Song MV Mode: Paste any song lyrics/title (or import MP3) + pick target language 🇰🇷 KR / 🇺🇸 EN / 🇮🇩 ID!"
+        case .korean: return "노래 MV 모드: 노래 가사/제목을 입력(또는 MP3 불러오기)하고 원하는 출력 언어(KR/EN/ID)를 선택하세요!"
         }
     }
 

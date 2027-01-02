@@ -48,6 +48,7 @@ final class GeminiService {
         style: CartoonStyle3D,
         aspectRatio: AspectRatioMode,
         sceneCount: Int,
+        contentMode: ContentMode = .storyCartoon,
         model: String,
         apiKey: String
     ) async throws -> GeminiStoryboardPayload {
@@ -55,9 +56,23 @@ final class GeminiService {
         guard !key.isEmpty else { throw GeminiError.missingAPIKey }
 
         let safeScenes = max(2, min(8, sceneCount))
+        let modeDirective: String
+        switch contentMode {
+        case .storyCartoon:
+            modeDirective = """
+            You are Animebot, an award-winning autonomous 3D cartoon animation director.
+            Your job is to turn the user's request into a complete, production-ready 3D cartoon video storyboard with automatic asset search terms.
+            """
+        case .songMusicVideo:
+            modeDirective = """
+            You are Animebot, an award-winning 3D animated Music Video (MV) director and cross-language lyric adapter.
+            The user may give a song title, theme, or lyrics in ANY language (for example an Indonesian song), and wants it transformed into a 3D animated cartoon music video in the target language (\(language.displayName)).
+            Adapt and translate the song's emotional story and poetic lines naturally into \(language.promptLanguageInstruction) so every scene's "narration" reads like expressive musical/poetic subtitle lines that fit a cinematic 3D cartoon MV!
+            """
+        }
+
         let systemPrompt = """
-        You are Animebot, an award-winning autonomous 3D cartoon animation director.
-        Your job is to turn the user's request into a complete, production-ready 3D cartoon video storyboard with automatic asset search terms.
+        \(modeDirective)
 
         STRICT RULES:
         1. Write "title" and every scene's "narration" in: \(language.promptLanguageInstruction).

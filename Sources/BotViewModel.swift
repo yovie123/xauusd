@@ -16,10 +16,13 @@ final class BotViewModel: ObservableObject {
     // Bot Chat & Composer
     @Published var messages: [BotChatMessage] = []
     @Published var promptText: String = ""
+    @Published var contentMode: ContentMode = .storyCartoon
     @Published var selectedStyle: CartoonStyle3D = .pixar3D
     @Published var selectedAspectRatio: AspectRatioMode = .vertical9x16
     @Published var sceneCount: Int = 4
     @Published var autoRenderAfterAssets: Bool = true
+    @Published var pendingAudioFileName: String?
+    @Published var pendingAudioDisplayName: String?
 
     // Active Project & History
     @Published var currentProject: VideoProject?
@@ -125,6 +128,58 @@ final class BotViewModel: ObservableObject {
         }
     }
 
+    func importSongAudio(from result: Result<[URL], Error>, applyToCurrentProject: Bool) {
+        switch result {
+        case .failure(let error):
+            showToast("Gagal memilih lagu: \(error.localizedDescription)")
+        case .success(let urls):
+            guard let sourceURL = urls.first else { return }
+            let accessed = sourceURL.startAccessingSecurityScopedResource()
+            defer {
+                if accessed { sourceURL.stopAccessingSecurityScopedResource() }
+            }
+
+            let ext = sourceURL.pathExtension.isEmpty ? "m4a" : sourceURL.pathExtension
+            let savedName = "song_\(UUID().uuidString).\(ext)"
+            let destURL = AnimebotStorage.assetURL(for: savedName)
+
+            do {
+                if FileManager.default.fileExists(atPath: destURL.path) {
+                    try FileManager.default.removeItem(at: destURL)
+                }
+                try FileManager.default.copyItem(at: sourceURL, to: destURL)
+                let label = sourceURL.lastPathComponent
+
+                if applyToCurrentProject, var project = currentProject {
+                    project.customAudioFileName = savedName
+                    project.customAudioDisplayName = label
+                    project.isMusicVideoMode = true
+                    currentProject = project
+                    upsertProject(project)
+                } else {
+                    pendingAudioFileName = savedName
+                    pendingAudioDisplayName = label
+                    contentMode = .songMusicVideo
+                }
+                showToast("Lagu siap dipakai: \(label)")
+            } catch {
+                showToast("Gagal menyalin audio: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    func clearPendingSong() {
+        pendingAudioFileName = nil
+        pendingAudioDisplayName = nil
+    }
+
+    func toggleCurrentProjectMVMode(_ isMV: Bool) {
+        guard var project = currentProject else { return }
+        project.isMusicVideoMode = isMV
+        currentProject = project
+        upsertProject(project)
+    }
+
     // MARK: - Full Autonomous Bot Pipeline
 
     func submitBotCommand() {
@@ -155,6 +210,7 @@ final class BotViewModel: ObservableObject {
                 style: selectedStyle,
                 aspectRatio: selectedAspectRatio,
                 sceneCount: sceneCount,
+                contentMode: contentMode,
                 model: settings.geminiModel,
                 apiKey: geminiAPIKey
             )
@@ -180,7 +236,10 @@ final class BotViewModel: ObservableObject {
                 aspectRatio: selectedAspectRatio,
                 musicMood: mood,
                 characterSheet: storyboard.characterSheet,
-                scenes: initialScenes
+                scenes: initialScenes,
+                customAudioFileName: pendingAudioFileName,
+                customAudioDisplayName: pendingAudioDisplayName,
+                isMusicVideoMode: contentMode == .songMusicVideo && pendingAudioFileName != nil
             )
 
             currentProject = project
@@ -216,22 +275,30 @@ final class BotViewModel: ObservableObject {
                 upsertProject(project)
             }
 
-            // 3. Synthesize multilingual voiceover (ID / EN / KO) & sync duration
-            for idx in 0..<total {
-                pipelinePhase = .generatingVoices(current: idx + 1, total: total)
-                if let voice = await SpeechService.shared.synthesizeVoice(
-                    text: project.scenes[idx].narration,
-                    language: project.language,
-                    mode: settings.voiceEngineMode,
-                    geminiAPIKey: geminiAPIKey
-                ) {
-                    project.scenes[idx].audioFileName = voice.fileName
-                    project.scenes[idx].durationSeconds = max(3.5, voice.durationSeconds)
-                } else {
-                    project.scenes[idx].durationSeconds = max(4.0, Double(project.scenes[idx].narration.count) / 14.0)
+            // 3. Synthesize multilingual voiceover (ID / EN / KO) unless pure imported Song MV mode
+            if project.isMusicVideoMode && project.customAudioFileName != nil {
+                for idx in 0..<total {
+                    project.scenes[idx].durationSeconds = 5.0
                 }
                 currentProject = project
                 upsertProject(project)
+            } else {
+                for idx in 0..<total {
+                    pipelinePhase = .generatingVoices(current: idx + 1, total: total)
+                    if let voice = await SpeechService.shared.synthesizeVoice(
+                        text: project.scenes[idx].narration,
+                        language: project.language,
+                        mode: settings.voiceEngineMode,
+                        geminiAPIKey: geminiAPIKey
+                    ) {
+                        project.scenes[idx].audioFileName = voice.fileName
+                        project.scenes[idx].durationSeconds = max(3.5, voice.durationSeconds)
+                    } else {
+                        project.scenes[idx].durationSeconds = max(4.0, Double(project.scenes[idx].narration.count) / 14.0)
+                    }
+                    currentProject = project
+                    upsertProject(project)
+                }
             }
 
             // 4. Render final 3D video on iPhone if Auto Render is ON
@@ -274,19 +341,21 @@ final class BotViewModel: ObservableObject {
     private func renderCurrentProjectInternal() async throws {
         guard var project = currentProject else { return }
 
-        // Ensure any edited scene without voice gets fresh voiceover
-        let total = project.scenes.count
-        for idx in 0..<total {
-            if project.scenes[idx].audioFileName == nil {
-                pipelinePhase = .generatingVoices(current: idx + 1, total: total)
-                if let voice = await SpeechService.shared.synthesizeVoice(
-                    text: project.scenes[idx].narration,
-                    language: project.language,
-                    mode: settings.voiceEngineMode,
-                    geminiAPIKey: geminiAPIKey
-                ) {
-                    project.scenes[idx].audioFileName = voice.fileName
-                    project.scenes[idx].durationSeconds = max(3.5, voice.durationSeconds)
+        // Ensure any edited scene without voice gets fresh voiceover (unless pure imported song MV)
+        if !(project.isMusicVideoMode && project.customAudioFileName != nil) {
+            let total = project.scenes.count
+            for idx in 0..<total {
+                if project.scenes[idx].audioFileName == nil {
+                    pipelinePhase = .generatingVoices(current: idx + 1, total: total)
+                    if let voice = await SpeechService.shared.synthesizeVoice(
+                        text: project.scenes[idx].narration,
+                        language: project.language,
+                        mode: settings.voiceEngineMode,
+                        geminiAPIKey: geminiAPIKey
+                    ) {
+                        project.scenes[idx].audioFileName = voice.fileName
+                        project.scenes[idx].durationSeconds = max(3.5, voice.durationSeconds)
+                    }
                 }
             }
         }

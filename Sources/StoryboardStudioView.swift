@@ -2,10 +2,12 @@ import SwiftUI
 import UIKit
 import PhotosUI
 import AVKit
+import UniformTypeIdentifiers
 
 struct StoryboardStudioView: View {
     @EnvironmentObject var vm: BotViewModel
     @State private var showCharacterSheet: Bool = false
+    @State private var showStudioSongImporter: Bool = false
 
     var body: some View {
         NavigationStack {
@@ -113,6 +115,13 @@ struct StoryboardStudioView: View {
             }
             .navigationTitle(vm.l10n.tabStudio)
             .navigationBarTitleDisplayMode(.inline)
+            .fileImporter(
+                isPresented: $showStudioSongImporter,
+                allowedContentTypes: [.audio],
+                allowsMultipleSelection: false
+            ) { result in
+                vm.importSongAudio(from: result, applyToCurrentProject: true)
+            }
         }
     }
 
@@ -139,6 +148,39 @@ struct StoryboardStudioView: View {
             }
             .font(.caption)
             .foregroundColor(.white.opacity(0.72))
+
+            // Custom Song Attachment Bar (e.g. Indonesian MP3 + Korean 3D Cartoon Subtitles)
+            HStack(spacing: 8) {
+                Button {
+                    showStudioSongImporter = true
+                } label: {
+                    Label(
+                        project.customAudioDisplayName ?? vm.l10n.importSongButton,
+                        systemImage: "music.note.list"
+                    )
+                    .font(.caption2.bold())
+                    .lineLimit(1)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color.pink.opacity(0.28))
+                    .foregroundColor(.white)
+                    .cornerRadius(8)
+                }
+
+                if project.customAudioFileName != nil {
+                    Button {
+                        vm.toggleCurrentProjectMVMode(!project.isMusicVideoMode)
+                    } label: {
+                        Text(project.isMusicVideoMode ? "MV Lagu Penuh" : "Dubbing + BGM Lagu")
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 6)
+                            .background(Color.cyan.opacity(0.22))
+                            .foregroundColor(.cyan)
+                            .cornerRadius(8)
+                    }
+                }
+            }
         }
         .padding(14)
         .background(Color.white.opacity(0.08))

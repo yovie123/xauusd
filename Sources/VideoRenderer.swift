@@ -117,17 +117,30 @@ final class VideoRenderer {
             onProgress(visualProgress * 0.80)
         }
 
-        // 3. Synthesize cartoon BGM if enabled
+        // 3. Determine music track: imported song file (MP3/M4A/WAV) OR synthesized cartoon BGM
         var bgmURL: URL? = nil
-        if enableBGM {
+        var shouldDeleteBGM = false
+        var playSongAtFullVolume = false
+
+        if let customAudio = project.customAudioFileName {
+            let customURL = AnimebotStorage.assetURL(for: customAudio)
+            if FileManager.default.fileExists(atPath: customURL.path) {
+                bgmURL = customURL
+                shouldDeleteBGM = false
+                playSongAtFullVolume = project.isMusicVideoMode
+            }
+        }
+
+        if bgmURL == nil && enableBGM {
             bgmURL = AssetSourcingService.shared.synthesizeCartoonBGM(
                 mood: project.musicMood,
                 durationSeconds: totalDuration
             )
+            shouldDeleteBGM = true
         }
         onProgress(0.86)
 
-        // 4. Mux rendered visual track + per-scene dubbing + ducked BGM -> Final MP4
+        // 4. Mux rendered visual track + per-scene dubbing + music track -> Final MP4
         let finalFileName = "Animebot_\(project.id.uuidString.prefix(8))_\(Int(Date().timeIntervalSince1970)).mp4"
         let finalURL = AnimebotStorage.videoURL(for: finalFileName)
 
@@ -135,13 +148,15 @@ final class VideoRenderer {
             silentVideoURL: tempVideoURL,
             scenes: prepared,
             bgmURL: bgmURL,
+            includeVoiceTrack: !playSongAtFullVolume,
+            bgmVolume: playSongAtFullVolume ? 1.0 : 0.20,
             totalDuration: totalDuration,
             outputURL: finalURL
         )
 
         // Cleanup temporary files
         try? FileManager.default.removeItem(at: tempVideoURL)
-        if let bgmURL = bgmURL {
+        if shouldDeleteBGM, let bgmURL = bgmURL {
             try? FileManager.default.removeItem(at: bgmURL)
         }
 
@@ -530,6 +545,8 @@ final class VideoRenderer {
         silentVideoURL: URL,
         scenes: [PreparedScene],
         bgmURL: URL?,
+        includeVoiceTrack: Bool,
+        bgmVolume: Float,
         totalDuration: Double,
         outputURL: URL
     ) async throws {
@@ -554,8 +571,8 @@ final class VideoRenderer {
 
         var audioMixParams: [AVMutableAudioMixInputParameters] = []
 
-        // Add narration voice tracks at exact scene timestamps
-        if let voiceTrack = composition.addMutableTrack(
+        // Add narration voice tracks at exact scene timestamps (skipped when pure MV song plays at full volume)
+        if includeVoiceTrack, let voiceTrack = composition.addMutableTrack(
             withMediaType: .audio,
             preferredTrackID: kCMPersistentTrackID_Invalid
         ) {
@@ -602,7 +619,7 @@ final class VideoRenderer {
                     at: .zero
                 )
                 let bgmParams = AVMutableAudioMixInputParameters(track: bgmCompTrack)
-                bgmParams.setVolume(0.20, at: .zero)
+                bgmParams.setVolume(bgmVolume, at: .zero)
                 audioMixParams.append(bgmParams)
             }
         }

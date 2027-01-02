@@ -253,6 +253,39 @@ enum MusicMood: String, CaseIterable, Codable, Identifiable {
     }
 }
 
+// MARK: - Content Creation Mode (Story Cartoon vs Song / Lyrics MV)
+
+enum ContentMode: String, CaseIterable, Codable, Identifiable {
+    case storyCartoon = "story"
+    case songMusicVideo = "song_mv"
+
+    var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .storyCartoon: return "sparkles.tv.fill"
+        case .songMusicVideo: return "music.note.tv.fill"
+        }
+    }
+
+    func localizedTitle(_ lang: AppLanguage) -> String {
+        switch self {
+        case .storyCartoon:
+            switch lang {
+            case .indonesian: return "Cerita 3D"
+            case .english: return "3D Story"
+            case .korean: return "3D 스토리"
+            }
+        case .songMusicVideo:
+            switch lang {
+            case .indonesian: return "MV Lagu 3D"
+            case .english: return "3D Song MV"
+            case .korean: return "3D 노래 MV"
+            }
+        }
+    }
+}
+
 // MARK: - Scene & Project Models
 
 struct StoryScene: Identifiable, Codable {
@@ -312,6 +345,9 @@ struct VideoProject: Identifiable, Codable {
     var characterSheet: String
     var scenes: [StoryScene]
     var renderedVideoFileName: String?
+    var customAudioFileName: String?
+    var customAudioDisplayName: String?
+    var isMusicVideoMode: Bool
     var createdAt: Date
 
     init(
@@ -325,6 +361,9 @@ struct VideoProject: Identifiable, Codable {
         characterSheet: String,
         scenes: [StoryScene],
         renderedVideoFileName: String? = nil,
+        customAudioFileName: String? = nil,
+        customAudioDisplayName: String? = nil,
+        isMusicVideoMode: Bool = false,
         createdAt: Date = Date()
     ) {
         self.id = id
@@ -337,6 +376,9 @@ struct VideoProject: Identifiable, Codable {
         self.characterSheet = characterSheet
         self.scenes = scenes
         self.renderedVideoFileName = renderedVideoFileName
+        self.customAudioFileName = customAudioFileName
+        self.customAudioDisplayName = customAudioDisplayName
+        self.isMusicVideoMode = isMusicVideoMode
         self.createdAt = createdAt
     }
 }

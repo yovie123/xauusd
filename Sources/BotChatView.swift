@@ -1,8 +1,10 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct BotChatView: View {
     @EnvironmentObject var vm: BotViewModel
     @FocusState private var isInputFocused: Bool
+    @State private var showSongImporter: Bool = false
 
     var body: some View {
         NavigationStack {
@@ -136,6 +138,13 @@ struct BotChatView: View {
             .sheet(isPresented: $vm.showIdeaSheet) {
                 AIIdeaBrainstormSheet()
                     .environmentObject(vm)
+            }
+            .fileImporter(
+                isPresented: $showSongImporter,
+                allowedContentTypes: [.audio],
+                allowsMultipleSelection: false
+            ) { result in
+                vm.importSongAudio(from: result, applyToCurrentProject: false)
             }
         }
     }
@@ -287,6 +296,31 @@ struct BotChatView: View {
 
     private var composerDeck: some View {
         VStack(spacing: 10) {
+            if vm.contentMode == .songMusicVideo || vm.pendingAudioDisplayName != nil {
+                HStack(spacing: 8) {
+                    Image(systemName: "music.note")
+                        .foregroundColor(.pink)
+                    Text(vm.pendingAudioDisplayName ?? vm.l10n.songModeNotice)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundColor(.white.opacity(0.9))
+                        .lineLimit(1)
+                    Spacer()
+                    if vm.pendingAudioDisplayName != nil {
+                        Button {
+                            vm.clearPendingSong()
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundColor(.white.opacity(0.65))
+                        }
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Color.pink.opacity(0.22))
+                .cornerRadius(10)
+                .padding(.horizontal, 14)
+            }
+
             // Horizontal compact options strip
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -295,6 +329,28 @@ struct BotChatView: View {
                         vm.openIdeaBrainstormer()
                     } label: {
                         optionPill(icon: "lightbulb.fill", title: vm.l10n.askAIIdeasButton, color: .yellow)
+                    }
+
+                    // Mode Toggle: Story 3D vs Song MV 3D
+                    Button {
+                        vm.contentMode = (vm.contentMode == .storyCartoon) ? .songMusicVideo : .storyCartoon
+                    } label: {
+                        optionPill(
+                            icon: vm.contentMode.icon,
+                            title: vm.contentMode.localizedTitle(vm.settings.uiLanguage),
+                            color: vm.contentMode == .songMusicVideo ? .pink : .teal
+                        )
+                    }
+
+                    // Import Custom Song (MP3/M4A)
+                    Button {
+                        showSongImporter = true
+                    } label: {
+                        optionPill(
+                            icon: "music.note.list",
+                            title: vm.pendingAudioDisplayName != nil ? "Lagu OK" : vm.l10n.importSongButton,
+                            color: .pink
+                        )
                     }
 
                     // 3D Style Picker
