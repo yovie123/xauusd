@@ -1,0 +1,65 @@
+================================================================
+  ANIMEBOT 3D — PANDUAN BUILD FILE .IPA & INSTALL LEWAT KSIGN
+================================================================
+
+Project ini adalah aplikasi Native iOS (SwiftUI + AVFoundation)
+khusus untuk iPhone (termasuk iPhone 13 Pro Max / iOS terbaru)
+dengan dukungan 3 bahasa:
+  - Bahasa Indonesia (ID)
+  - English (EN)
+  - 한국어 / Korea Selatan (KR)
+
+----------------------------------------------------------------
+A. CARA BUILD FILE Animebot.ipa GRATIS (TANPA MAC / TANPA PC)
+----------------------------------------------------------------
+1. Buat akun gratis di https://github.com (bisa lewat Safari iPhone).
+2. Buat Repository baru di GitHub (misal nama: Animebot-iOS).
+3. Upload seluruh isi folder Animebot_iOS ini (termasuk folder
+   .github/workflows/build-ipa.yml, Resources, Sources, project.yml)
+   ke branch "main".
+4. Buka tab "Actions" di repository GitHub kamu.
+5. Workflow "Build Animebot IPA (Unsigned for KSign)" akan otomatis
+   jalan di server macOS gratis dari GitHub (~3-5 menit).
+   (Kamu juga bisa klik "Run workflow" secara manual kapan saja).
+6. Setelah centang hijau (Success), klik hasil run tersebut, lalu
+   scroll ke bawah ke bagian "Artifacts" -> klik "Animebot-IPA"
+   untuk mengunduh file zip.
+7. Buka file zip di aplikasi Files iPhone -> tap sekali untuk unzip
+   -> kamu akan mendapatkan file: Animebot.ipa
+
+----------------------------------------------------------------
+B. CARA INSTALL Animebot.ipa KE IPHONE LEWAT KSIGN
+----------------------------------------------------------------
+1. Buka file Animebot.ipa dari aplikasi Files -> Share -> pilih KSign
+   (atau buka KSign -> menu Import -> pilih Animebot.ipa).
+2. Di KSign, pilih Animebot -> klik "Sign" dengan sertifikat kamu.
+3. Setelah selesai di-sign -> klik "Install".
+4. Buka aplikasi Animebot di Home Screen iPhone kamu!
+
+----------------------------------------------------------------
+C. CARA SETUP GEMINI API KEY (1 MENIT, GRATIS)
+----------------------------------------------------------------
+1. Buka aplikasi Animebot -> tab "Pengaturan" (Settings).
+2. Klik tombol biru: "Ambil Gemini API Key Gratis (AI Studio)".
+3. Login pakai akun Google / Gemini Pro kamu di Safari.
+4. Klik "Create API Key" -> Copy kunci (dimulai dengan AIzaSy...).
+5. Kembali ke Animebot -> tempel di kolom API Key -> klik "Simpan Kunci".
+
+----------------------------------------------------------------
+D. CARA PAKAI 2 MODE ANIMEBOT 3D
+----------------------------------------------------------------
+1. MODE OTOMATIS PENUH (Tab Bot AI):
+   - Pilih gaya 3D (Pixar 3D / 3D Anime CGI / Chibi 3D / Sci-Fi / Clay).
+   - Pilih bahasa video di pojok kanan atas (ID / EN / KR).
+   - Pilih rasio (9:16 TikTok/Reels/Shorts, 16:9 YouTube, atau 1:1).
+   - Ketik perintah cerita -> klik tombol Kirim!
+   - Bot otomatis bikin skrip + kunci karakter 3D + cari/buat gambar 3D
+     + isi suara dubbing + tambah musik kartun + subtitle + render MP4!
+
+2. MODE STUDIO + KUOTA GEMINI PRO RESMI (Tab Studio 3D):
+   - Kalau mau pakai gambar 3D / video Veo dari app resmi Gemini Pro:
+   - Di setiap kartu adegan, klik "Salin Prompt 3D (Gemini Pro)".
+   - Tempel prompt itu di aplikasi Gemini Pro resmi, simpan hasilnya ke Galeri.
+   - Kembali ke Animebot -> klik "Import Galeri" di adegan tersebut.
+   - Klik "Render Video Sekarang" -> simpan video HD langsung ke Galeri!
+================================================================
