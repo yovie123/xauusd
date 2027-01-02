@@ -130,6 +130,97 @@ final class GeminiService {
         throw lastError
     }
 
+    // MARK: 1B. Generate Fresh Viral 3D Cartoon Video Ideas (AI Brainstormer)
+
+    func generateVideoIdeas(
+        category: IdeaCategory,
+        topicHint: String,
+        language: AppLanguage,
+        model: String,
+        apiKey: String
+    ) async throws -> [AIVideoIdea] {
+        let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { throw GeminiError.missingAPIKey }
+
+        let hintLine = topicHint.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? "Pick creative, original, viral-worthy concepts."
+            : "Incorporate or be inspired by this user topic hint: \(topicHint)."
+
+        let systemPrompt = """
+        You are Animebot's creative 3D cartoon content strategist.
+        Brainstorm 5 fresh, catchy, high-retention 3D animated cartoon video ideas tailored for TikTok, YouTube Shorts, Reels, or YouTube.
+
+        RULES:
+        1. Write "title", "hook", and "fullPrompt" in: \(language.promptLanguageInstruction).
+        2. Category focus: \(category.promptTopicDescription).
+        3. \(hintLine)
+        4. "hook" must be an irresistible 1-sentence opening line (3-second hook) that grabs attention immediately.
+        5. "fullPrompt" must be a ready-to-use 1 to 2 sentence video command describing the 3D characters, setting, fun plot, and twist/ending.
+        6. "suggestedStyle" MUST be one of: "pixar3d", "anime3d", "chibi3d", "cyberpunk3d", "clay3d".
+        7. Return ONLY valid JSON matching:
+        {
+          "ideas": [
+            {
+              "title": "Catchy short title",
+              "hook": "Attention-grabbing opening hook",
+              "fullPrompt": "Ready-to-run 3D cartoon story command",
+              "suggestedStyle": "pixar3d"
+            }
+          ]
+        }
+        """
+
+        let body: [String: Any] = [
+            "systemInstruction": [
+                "parts": [["text": systemPrompt]]
+            ],
+            "contents": [
+                [
+                    "role": "user",
+                    "parts": [["text": "Generate 5 fresh 3D cartoon video ideas right now (random seed: \(Int.random(in: 1000...99999)))."]]
+                ]
+            ],
+            "generationConfig": [
+                "temperature": 1.0,
+                "responseMimeType": "application/json"
+            ]
+        ]
+
+        var orderedModels = [model]
+        for fallback in ["gemini-2.5-flash", "gemini-2.0-flash"] where fallback != model {
+            orderedModels.append(fallback)
+        }
+
+        var lastError: Error = GeminiError.emptyResponse
+
+        for candidateModel in orderedModels {
+            do {
+                let data = try await postJSON(model: candidateModel, apiKey: key, body: body, timeout: 45)
+                let rawText = try extractFirstText(from: data)
+                let cleaned = stripJSONFences(rawText)
+                guard let jsonData = cleaned.data(using: .utf8) else {
+                    throw GeminiError.invalidJSON("UTF-8 decode failed")
+                }
+                let decoded = try JSONDecoder().decode(GeminiIdeasPayload.self, from: jsonData)
+                let mapped = decoded.ideas.map {
+                    AIVideoIdea(
+                        title: $0.title,
+                        hook: $0.hook,
+                        fullPrompt: $0.fullPrompt,
+                        suggestedStyleRaw: $0.suggestedStyle
+                    )
+                }
+                if !mapped.isEmpty {
+                    return mapped
+                }
+            } catch {
+                lastError = error
+            }
+        }
+
+        throw lastError
+    }
+
     // MARK: 2. Generate 3D Cartoon Image via Gemini Native Image Generation
 
     func generate3DImage(

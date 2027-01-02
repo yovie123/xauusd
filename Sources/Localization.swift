@@ -74,6 +74,54 @@ struct L10n {
         }
     }
 
+    var askAIIdeasButton: String {
+        switch lang {
+        case .indonesian: return "Minta Ide dari AI"
+        case .english: return "Get AI Ideas"
+        case .korean: return "AI 아이디어 추천"
+        }
+    }
+
+    var refreshIdeasButton: String {
+        switch lang {
+        case .indonesian: return "Acak Ide Baru"
+        case .english: return "New Ideas"
+        case .korean: return "새 아이디어"
+        }
+    }
+
+    var aiIdeasHeader: String {
+        switch lang {
+        case .indonesian: return "Rekomendasi Ide 3D dari Gemini AI"
+        case .english: return "Gemini AI 3D Video Ideas"
+        case .korean: return "Gemini AI 3D 영상 아이디어"
+        }
+    }
+
+    var generatingIdeasText: String {
+        switch lang {
+        case .indonesian: return "Gemini sedang mencari ide kartun 3D viral..."
+        case .english: return "Gemini is brainstorming viral 3D cartoon ideas..."
+        case .korean: return "Gemini가 인기 3D 만화 아이디어를 구상 중..."
+        }
+    }
+
+    var usePromptButton: String {
+        switch lang {
+        case .indonesian: return "Pakai Teks"
+        case .english: return "Use Prompt"
+        case .korean: return "프롬프트 사용"
+        }
+    }
+
+    var makeNowButton: String {
+        switch lang {
+        case .indonesian: return "Langsung Buat!"
+        case .english: return "Make Now!"
+        case .korean: return "바로 만들기!"
+        }
+    }
+
     var quickIdeas: [String] {
         switch lang {
         case .indonesian:

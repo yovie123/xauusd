@@ -84,6 +84,27 @@ struct BotChatView: View {
             .navigationTitle("Animebot 3D")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button {
+                        vm.openIdeaBrainstormer()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "lightbulb.max.fill")
+                                .font(.caption.bold())
+                            Text(vm.l10n.askAIIdeasButton)
+                                .font(.caption.bold())
+                        }
+                        .foregroundColor(.yellow)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(Color.yellow.opacity(0.16))
+                        .overlay(
+                            Capsule().stroke(Color.yellow.opacity(0.45), lineWidth: 1)
+                        )
+                        .clipShape(Capsule())
+                    }
+                }
+
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
                         ForEach(AppLanguage.allCases) { lang in
@@ -111,6 +132,10 @@ struct BotChatView: View {
                         .cornerRadius(8)
                     }
                 }
+            }
+            .sheet(isPresented: $vm.showIdeaSheet) {
+                AIIdeaBrainstormSheet()
+                    .environmentObject(vm)
             }
         }
     }
@@ -198,9 +223,45 @@ struct BotChatView: View {
 
     private var quickIdeasSection: some View {
         VStack(alignment: .leading, spacing: 8) {
+            // Highlighted AI Brainstorm Banner
+            Button {
+                vm.openIdeaBrainstormer()
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "lightbulb.max.fill")
+                        .font(.title3)
+                        .foregroundColor(.yellow)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(vm.l10n.askAIIdeasButton)
+                            .font(.subheadline.bold())
+                            .foregroundColor(.white)
+                        Text(vm.l10n.aiIdeasHeader)
+                            .font(.caption2)
+                            .foregroundColor(.white.opacity(0.75))
+                    }
+                    Spacer()
+                    Image(systemName: "sparkles")
+                        .foregroundColor(.cyan)
+                }
+                .padding(12)
+                .background(
+                    LinearGradient(
+                        colors: [Color.purple.opacity(0.45), Color.blue.opacity(0.35)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(Color.yellow.opacity(0.45), lineWidth: 1)
+                )
+                .cornerRadius(12)
+            }
+
             Text(vm.l10n.quickIdeasTitle)
                 .font(.caption.bold())
                 .foregroundColor(.cyan)
+                .padding(.top, 4)
 
             ForEach(vm.l10n.quickIdeas, id: \.self) { idea in
                 Button {
@@ -229,6 +290,13 @@ struct BotChatView: View {
             // Horizontal compact options strip
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
+                    // AI Ideas Quick Button
+                    Button {
+                        vm.openIdeaBrainstormer()
+                    } label: {
+                        optionPill(icon: "lightbulb.fill", title: vm.l10n.askAIIdeasButton, color: .yellow)
+                    }
+
                     // 3D Style Picker
                     Menu {
                         ForEach(CartoonStyle3D.allCases) { style in
@@ -337,5 +405,193 @@ struct BotChatView: View {
             Capsule().stroke(color.opacity(0.55), lineWidth: 1)
         )
         .clipShape(Capsule())
+    }
+}
+
+// MARK: - AI Idea Brainstormer Sheet (Gemini Generates 5 Viral 3D Ideas)
+
+struct AIIdeaBrainstormSheet: View {
+    @EnvironmentObject var vm: BotViewModel
+    @Environment(\.dismiss) var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color(red: 0.05, green: 0.05, blue: 0.13).ignoresSafeArea()
+
+                VStack(spacing: 12) {
+                    // Category Selector Pills
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(IdeaCategory.allCases) { category in
+                                let active = vm.selectedIdeaCategory == category
+                                Button {
+                                    vm.selectedIdeaCategory = category
+                                    vm.fetchAIIdeas()
+                                } label: {
+                                    HStack(spacing: 5) {
+                                        Image(systemName: category.icon)
+                                            .font(.caption2.bold())
+                                        Text(category.localizedTitle(vm.settings.uiLanguage))
+                                            .font(.caption.weight(.semibold))
+                                    }
+                                    .foregroundColor(active ? .black : .white)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                    .background(active ? Color.yellow : Color.white.opacity(0.1))
+                                    .clipShape(Capsule())
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 14)
+                    }
+                    .padding(.top, 6)
+
+                    // Optional Topic Keyword Filter + Shuffle Button
+                    HStack(spacing: 8) {
+                        TextField("Topik opsional (misal: kucing, sekolah, ninja)...", text: $vm.ideaTopicHint)
+                            .font(.caption)
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 9)
+                            .background(Color.white.opacity(0.08))
+                            .cornerRadius(12)
+
+                        Button {
+                            vm.fetchAIIdeas()
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "arrow.triangle.2.circlepath")
+                                Text(vm.l10n.refreshIdeasButton)
+                            }
+                            .font(.caption.bold())
+                            .foregroundColor(.black)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 9)
+                            .background(Color.cyan)
+                            .cornerRadius(12)
+                        }
+                        .disabled(vm.isGeneratingIdeas)
+                    }
+                    .padding(.horizontal, 14)
+
+                    // Ideas Feed
+                    if vm.isGeneratingIdeas {
+                        Spacer()
+                        VStack(spacing: 14) {
+                            ProgressView()
+                                .scaleEffect(1.3)
+                                .tint(.yellow)
+                            Text(vm.l10n.generatingIdeasText)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundColor(.white.opacity(0.9))
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 24)
+                        }
+                        Spacer()
+                    } else if vm.generatedIdeas.isEmpty {
+                        Spacer()
+                        Button {
+                            vm.fetchAIIdeas()
+                        } label: {
+                            Label(vm.l10n.askAIIdeasButton, systemImage: "sparkles")
+                                .font(.headline)
+                                .foregroundColor(.black)
+                                .padding(.horizontal, 22)
+                                .padding(.vertical, 12)
+                                .background(Color.yellow)
+                                .cornerRadius(14)
+                        }
+                        Spacer()
+                    } else {
+                        ScrollView {
+                            LazyVStack(spacing: 12) {
+                                ForEach(vm.generatedIdeas) { idea in
+                                    ideaCard(idea)
+                                }
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.bottom, 20)
+                        }
+                    }
+                }
+            }
+            .navigationTitle(vm.l10n.aiIdeasHeader)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") { dismiss() }
+                        .foregroundColor(.cyan)
+                }
+            }
+        }
+    }
+
+    private func ideaCard(_ idea: AIVideoIdea) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(idea.title)
+                    .font(.headline)
+                    .foregroundColor(.white)
+                Spacer()
+                Text(idea.suggestedStyle.title)
+                    .font(.caption2.bold())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.purple.opacity(0.4))
+                    .foregroundColor(.white)
+                    .cornerRadius(7)
+            }
+
+            HStack(alignment: .top, spacing: 6) {
+                Image(systemName: "quote.opening")
+                    .font(.caption2)
+                    .foregroundColor(.yellow)
+                Text(idea.hook)
+                    .font(.caption.italic())
+                    .foregroundColor(.yellow.opacity(0.95))
+            }
+
+            Text(idea.fullPrompt)
+                .font(.caption)
+                .foregroundColor(.white.opacity(0.82))
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 10) {
+                Button {
+                    vm.applyAIIdea(idea, runImmediately: false)
+                } label: {
+                    Label(vm.l10n.usePromptButton, systemImage: "text.cursor")
+                        .font(.caption.bold())
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .background(Color.white.opacity(0.12))
+                        .cornerRadius(10)
+                }
+
+                Button {
+                    vm.applyAIIdea(idea, runImmediately: true)
+                } label: {
+                    Label(vm.l10n.makeNowButton, systemImage: "bolt.fill")
+                        .font(.caption.bold())
+                        .foregroundColor(.black)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .background(
+                            LinearGradient(colors: [.cyan, .yellow], startPoint: .leading, endPoint: .trailing)
+                        )
+                        .cornerRadius(10)
+                }
+            }
+            .padding(.top, 2)
+        }
+        .padding(14)
+        .background(Color.white.opacity(0.08))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(Color.cyan.opacity(0.25), lineWidth: 1)
+        )
+        .cornerRadius(14)
     }
 }

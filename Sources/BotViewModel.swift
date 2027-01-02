@@ -29,6 +29,13 @@ final class BotViewModel: ObservableObject {
     @Published var pipelinePhase: PipelinePhase = .idle
     @Published var toastMessage: String?
 
+    // AI Idea Brainstormer
+    @Published var showIdeaSheet: Bool = false
+    @Published var selectedIdeaCategory: IdeaCategory = .viralTrending
+    @Published var ideaTopicHint: String = ""
+    @Published var generatedIdeas: [AIVideoIdea] = []
+    @Published var isGeneratingIdeas: Bool = false
+
     var l10n: L10n { L10n(lang: settings.uiLanguage) }
     var hasGeminiKey: Bool { !geminiAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -62,6 +69,59 @@ final class BotViewModel: ObservableObject {
             if self.toastMessage == message {
                 self.toastMessage = nil
             }
+        }
+    }
+
+    // MARK: - AI Video Idea Brainstormer (Gemini Suggests 5 Viral 3D Ideas)
+
+    func openIdeaBrainstormer() {
+        guard hasGeminiKey else {
+            selectedTab = 3
+            showToast(l10n.missingKeyBanner)
+            return
+        }
+        showIdeaSheet = true
+        if generatedIdeas.isEmpty && !isGeneratingIdeas {
+            fetchAIIdeas()
+        }
+    }
+
+    func fetchAIIdeas() {
+        guard hasGeminiKey else {
+            showIdeaSheet = false
+            selectedTab = 3
+            showToast(l10n.missingKeyBanner)
+            return
+        }
+        guard !isGeneratingIdeas else { return }
+
+        isGeneratingIdeas = true
+        Task {
+            do {
+                let ideas = try await GeminiService.shared.generateVideoIdeas(
+                    category: selectedIdeaCategory,
+                    topicHint: ideaTopicHint,
+                    language: settings.videoLanguage,
+                    model: settings.geminiModel,
+                    apiKey: geminiAPIKey
+                )
+                self.generatedIdeas = ideas
+            } catch {
+                self.showToast(error.localizedDescription)
+            }
+            self.isGeneratingIdeas = false
+        }
+    }
+
+    func applyAIIdea(_ idea: AIVideoIdea, runImmediately: Bool) {
+        selectedStyle = idea.suggestedStyle
+        promptText = idea.fullPrompt
+        showIdeaSheet = false
+
+        if runImmediately {
+            submitBotCommand()
+        } else {
+            showToast("Ide dipilih! Kamu bisa edit dulu atau klik Kirim.")
         }
     }
 

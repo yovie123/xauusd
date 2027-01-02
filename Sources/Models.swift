@@ -380,6 +380,128 @@ struct GeminiScenePayload: Codable {
     let cameraMotion: String
 }
 
+// MARK: - AI Idea Brainstormer Models
+
+enum IdeaCategory: String, CaseIterable, Codable, Identifiable {
+    case viralTrending = "viral"
+    case comedy = "comedy"
+    case adventure = "adventure"
+    case funFacts = "facts"
+    case cuteAnimals = "animals"
+    case sciFiAnime = "scifi"
+    case kidsFable = "kids"
+
+    var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .viralTrending: return "flame.fill"
+        case .comedy: return "face.smiling.inverse"
+        case .adventure: return "map.fill"
+        case .funFacts: return "lightbulb.fill"
+        case .cuteAnimals: return "pawprint.fill"
+        case .sciFiAnime: return "sparkles"
+        case .kidsFable: return "book.fill"
+        }
+    }
+
+    func localizedTitle(_ lang: AppLanguage) -> String {
+        switch self {
+        case .viralTrending:
+            switch lang {
+            case .indonesian: return "Viral / FYP"
+            case .english: return "Viral / Trending"
+            case .korean: return "인기 / 쇼츠"
+            }
+        case .comedy:
+            switch lang {
+            case .indonesian: return "Komedi Lucu"
+            case .english: return "Funny Comedy"
+            case .korean: return "코미디"
+            }
+        case .adventure:
+            switch lang {
+            case .indonesian: return "Petualangan"
+            case .english: return "Adventure"
+            case .korean: return "모험"
+            }
+        case .funFacts:
+            switch lang {
+            case .indonesian: return "Edukasi / Fakta"
+            case .english: return "Fun Facts"
+            case .korean: return "재미있는 지식"
+            }
+        case .cuteAnimals:
+            switch lang {
+            case .indonesian: return "Hewan Lucu 3D"
+            case .english: return "Cute 3D Animals"
+            case .korean: return "귀여운 3D 동물"
+            }
+        case .sciFiAnime:
+            switch lang {
+            case .indonesian: return "Anime Sci-Fi"
+            case .english: return "Sci-Fi Anime"
+            case .korean: return "SF 애니"
+            }
+        case .kidsFable:
+            switch lang {
+            case .indonesian: return "Dongeng Anak"
+            case .english: return "Kids Fable"
+            case .korean: return "어린이 동화"
+            }
+        }
+    }
+
+    var promptTopicDescription: String {
+        switch self {
+        case .viralTrending: return "High-retention viral TikTok/Shorts/Reels 3D cartoon stories with a strong 3-second hook and twist ending"
+        case .comedy: return "Hilarious slapstick or relatable comedy 3D cartoon shorts"
+        case .adventure: return "Exciting fantasy or space adventure 3D animated mini-movies"
+        case .funFacts: return "Mind-blowing educational fun facts explained visually by cute 3D cartoon characters"
+        case .cuteAnimals: return "Heartwarming and adorable 3D Pixar-style animal stories (cats, puppies, pandas, capybaras)"
+        case .sciFiAnime: return "Cinematic futuristic 3D anime stories with robots, neon cities, and superpowers"
+        case .kidsFable: return "Wholesome moral fables and bedtime stories for kids in colorful 3D animation"
+        }
+    }
+}
+
+struct AIVideoIdea: Identifiable, Codable {
+    let id: UUID
+    let title: String
+    let hook: String
+    let fullPrompt: String
+    let suggestedStyleRaw: String
+
+    init(
+        id: UUID = UUID(),
+        title: String,
+        hook: String,
+        fullPrompt: String,
+        suggestedStyleRaw: String = "pixar3d"
+    ) {
+        self.id = id
+        self.title = title
+        self.hook = hook
+        self.fullPrompt = fullPrompt
+        self.suggestedStyleRaw = suggestedStyleRaw
+    }
+
+    var suggestedStyle: CartoonStyle3D {
+        CartoonStyle3D(rawValue: suggestedStyleRaw) ?? .pixar3D
+    }
+}
+
+struct GeminiIdeasPayload: Codable {
+    let ideas: [GeminiIdeaItem]
+}
+
+struct GeminiIdeaItem: Codable {
+    let title: String
+    let hook: String
+    let fullPrompt: String
+    let suggestedStyle: String
+}
+
 // MARK: - Pipeline Progress
 
 enum PipelinePhase: Equatable {
