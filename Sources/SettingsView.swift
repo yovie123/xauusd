@@ -4,9 +4,10 @@ struct SettingsView: View {
     @EnvironmentObject var vm: BotViewModel
 
     private let geminiModels = [
-        ("gemini-2.5-flash", "Gemini 2.5 Flash (Cepat & Gratis)"),
-        ("gemini-2.5-pro", "Gemini 2.5 Pro (Cerita Lebih Detail)"),
-        ("gemini-2.0-flash", "Gemini 2.0 Flash (Alternatif Cepat)")
+        ("gemini-3.8-flash", "Gemini 3.8 Flash (Terbaru & Cepat)"),
+        ("gemini-3.8-flash-lite", "Gemini 3.8 Flash-Lite (Hemat & Cepat)"),
+        ("auto", "Auto-Detect Model Aktif Terbaru"),
+        ("gemini-2.5-flash", "Gemini 2.5 Flash (Cadangan)")
     ]
 
     var body: some View {
@@ -97,7 +98,7 @@ struct SettingsView: View {
                     HStack {
                         Text("Version")
                         Spacer()
-                        Text("1.0.0 (iOS Native Unsigned IPA)")
+                        Text("1.0.1 (iOS Native Unsigned IPA)")
                             .foregroundColor(.secondary)
                     }
                     HStack {

@@ -56,7 +56,7 @@ final class KeychainStore {
 struct AnimebotSettings: Codable {
     var uiLanguage: AppLanguage = .indonesian
     var videoLanguage: AppLanguage = .indonesian
-    var geminiModel: String = "gemini-2.5-flash"
+    var geminiModel: String = "gemini-3.8-flash"
     var assetSourceMode: AssetSourceMode = .auto3DHybrid
     var voiceEngineMode: VoiceEngineMode = .autoGeminiWithIOSFallback
     var enableSubtitles: Bool = true
@@ -67,8 +67,14 @@ struct AnimebotSettings: Codable {
 
     static func load() -> AnimebotSettings {
         guard let data = UserDefaults.standard.data(forKey: defaultsKey),
-              let decoded = try? JSONDecoder().decode(AnimebotSettings.self, from: data) else {
+              var decoded = try? JSONDecoder().decode(AnimebotSettings.self, from: data) else {
             return AnimebotSettings()
+        }
+        // Auto-migrate retired or legacy defaults to Gemini 3.8 Flash
+        let legacyModels: Set<String> = ["gemini-2.0-flash", "gemini-2.5-flash", "gemini-2.5-pro"]
+        if legacyModels.contains(decoded.geminiModel) {
+            decoded.geminiModel = "gemini-3.8-flash"
+            decoded.save()
         }
         return decoded
     }

@@ -39,6 +39,135 @@ final class GeminiService {
     private init() {}
 
     private let baseEndpoint = "https://generativelanguage.googleapis.com/v1beta/models"
+    private var cachedDiscoveredModels: [String] = []
+
+    // MARK: 0. Auto-Discover Active Models for This API Key (Future-Proof Against 404 Retirements)
+
+    private func discoverActiveModels(apiKey: String, forceRefresh: Bool = false) async -> [String] {
+        if !forceRefresh && !cachedDiscoveredModels.isEmpty {
+            return cachedDiscoveredModels
+        }
+        let encodedKey = apiKey.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? apiKey
+        guard let url = URL(string: "\(baseEndpoint)?key=\(encodedKey)&pageSize=100") else {
+            return cachedDiscoveredModels
+        }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 20
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
+                  let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let models = obj["models"] as? [[String: Any]] else {
+                return cachedDiscoveredModels
+            }
+
+            var usable: [String] = []
+            for m in models {
+                guard let fullName = m["name"] as? String else { continue }
+                let methods = (m["supportedGenerationMethods"] as? [String]) ?? []
+                guard methods.contains("generateContent") else { continue }
+                let shortName = fullName.hasPrefix("models/") ? String(fullName.dropFirst(7)) : fullName
+                if shortName.lowercased().contains("gemini") {
+                    usable.append(shortName)
+                }
+            }
+
+            if !usable.isEmpty {
+                cachedDiscoveredModels = usable
+            }
+            return usable
+        } catch {
+            return cachedDiscoveredModels
+        }
+    }
+
+    private func buildTextCandidateModels(preferred: String, discovered: [String]) -> [String] {
+        var list: [String] = []
+        func add(_ m: String) {
+            let clean = m.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !clean.isEmpty && clean != "auto" && !list.contains(clean) {
+                list.append(clean)
+            }
+        }
+
+        if preferred != "auto" {
+            add(preferred)
+        }
+        add("gemini-3.8-flash")
+        add("gemini-3.8-flash-lite")
+        add("gemini-2.5-flash")
+
+        let filteredDiscovered = discovered.filter { name in
+            let low = name.lowercased()
+            return low.contains("gemini")
+                && !low.contains("image")
+                && !low.contains("banana")
+                && !low.contains("tts")
+                && !low.contains("embedding")
+                && !low.contains("audio")
+                && !low.contains("robotics")
+                && !low.contains("computer-use")
+                && !low.contains("2.0")
+        }.sorted { a, b in
+            let aFlash = a.lowercased().contains("flash") ? 1 : 0
+            let bFlash = b.lowercased().contains("flash") ? 1 : 0
+            if aFlash != bFlash { return aFlash > bFlash }
+            return a > b
+        }
+
+        for m in filteredDiscovered {
+            add(m)
+        }
+        return list
+    }
+
+    private func buildImageCandidateModels(discovered: [String]) -> [String] {
+        var list: [String] = []
+        func add(_ m: String) {
+            if !m.isEmpty && !list.contains(m) { list.append(m) }
+        }
+        add("gemini-nano-banana-3")
+        add("gemini-3.1-flash-lite-image")
+        add("gemini-3-pro-image")
+        add("gemini-2.5-flash-image")
+
+        for m in discovered.sorted(by: >) {
+            let low = m.lowercased()
+            if (low.contains("image") || low.contains("banana")) && !low.contains("2.0") {
+                add(m)
+            }
+        }
+        return list
+    }
+
+    private func buildTTSCandidateModels(discovered: [String]) -> [String] {
+        var list: [String] = []
+        func add(_ m: String) {
+            if !m.isEmpty && !list.contains(m) { list.append(m) }
+        }
+        add("gemini-3.8-flash-tts")
+        add("gemini-3.8-flash-lite-tts")
+        add("gemini-3.1-flash-tts")
+        add("gemini-2.5-flash-preview-tts")
+
+        for m in discovered.sorted(by: >) {
+            if m.lowercased().contains("tts") {
+                add(m)
+            }
+        }
+        return list
+    }
+
+    private func pickMostRelevantError(_ errors: [Error]) -> Error {
+        // Prefer non-404 errors (like invalid API key 400/403 or quota 429) over trailing 404 model-not-found errors
+        for err in errors {
+            if case GeminiError.apiError(let code, _) = err, code != 404 {
+                return err
+            }
+        }
+        return errors.first ?? GeminiError.emptyResponse
+    }
 
     // MARK: 1. Generate 3D Cartoon Storyboard & Asset Search Plan
 
@@ -116,13 +245,9 @@ final class GeminiService {
             ]
         ]
 
-        let candidatesToTry = Array(Set([model, "gemini-2.5-flash", "gemini-2.0-flash"]))
-        var orderedModels = [model]
-        for fallback in ["gemini-2.5-flash", "gemini-2.0-flash"] where fallback != model && candidatesToTry.contains(fallback) {
-            orderedModels.append(fallback)
-        }
-
-        var lastError: Error = GeminiError.emptyResponse
+        let discovered = await discoverActiveModels(apiKey: key)
+        let orderedModels = buildTextCandidateModels(preferred: model, discovered: discovered)
+        var errors: [Error] = []
 
         for candidateModel in orderedModels {
             do {
@@ -138,11 +263,14 @@ final class GeminiService {
                 }
                 return decoded
             } catch {
-                lastError = error
+                errors.append(error)
+                if case GeminiError.apiError(let code, _) = error, (code == 400 || code == 401 || code == 403) {
+                    throw error
+                }
             }
         }
 
-        throw lastError
+        throw pickMostRelevantError(errors)
     }
 
     // MARK: 1B. Generate Fresh Viral 3D Cartoon Video Ideas (AI Brainstormer)
@@ -201,12 +329,9 @@ final class GeminiService {
             ]
         ]
 
-        var orderedModels = [model]
-        for fallback in ["gemini-2.5-flash", "gemini-2.0-flash"] where fallback != model {
-            orderedModels.append(fallback)
-        }
-
-        var lastError: Error = GeminiError.emptyResponse
+        let discovered = await discoverActiveModels(apiKey: key)
+        let orderedModels = buildTextCandidateModels(preferred: model, discovered: discovered)
+        var errors: [Error] = []
 
         for candidateModel in orderedModels {
             do {
@@ -229,11 +354,14 @@ final class GeminiService {
                     return mapped
                 }
             } catch {
-                lastError = error
+                errors.append(error)
+                if case GeminiError.apiError(let code, _) = error, (code == 400 || code == 401 || code == 403) {
+                    throw error
+                }
             }
         }
 
-        throw lastError
+        throw pickMostRelevantError(errors)
     }
 
     // MARK: 2. Generate 3D Cartoon Image via Gemini Native Image Generation
@@ -268,12 +396,9 @@ final class GeminiService {
             ]
         ]
 
-        let imageModels = [
-            "gemini-2.5-flash-image",
-            "gemini-2.0-flash-exp-image-generation"
-        ]
-
-        var lastError: Error = GeminiError.noImageReturned
+        let discovered = await discoverActiveModels(apiKey: key)
+        let imageModels = buildImageCandidateModels(discovered: discovered)
+        var errors: [Error] = []
 
         for imgModel in imageModels {
             do {
@@ -282,11 +407,11 @@ final class GeminiService {
                     return imageData
                 }
             } catch {
-                lastError = error
+                errors.append(error)
             }
         }
 
-        throw lastError
+        throw pickMostRelevantError(errors)
     }
 
     // MARK: 3. Generate Expressive Voiceover via Gemini TTS (PCM 24kHz -> WAV)
@@ -326,22 +451,31 @@ final class GeminiService {
             ]
         ]
 
-        let data = try await postJSON(
-            model: "gemini-2.5-flash-preview-tts",
-            apiKey: key,
-            body: body,
-            timeout: 45
-        )
+        let discovered = await discoverActiveModels(apiKey: key)
+        let ttsModels = buildTTSCandidateModels(discovered: discovered)
+        var errors: [Error] = []
 
-        guard let (rawAudio, mimeType) = extractInlineAudio(from: data) else {
-            throw GeminiError.noAudioReturned
+        for ttsModel in ttsModels {
+            do {
+                let data = try await postJSON(
+                    model: ttsModel,
+                    apiKey: key,
+                    body: body,
+                    timeout: 45
+                )
+
+                if let (rawAudio, mimeType) = extractInlineAudio(from: data) {
+                    if mimeType.lowercased().contains("wav") {
+                        return rawAudio
+                    }
+                    return Self.wrapPCMAsWAV(pcmData: rawAudio, sampleRate: 24000, channels: 1, bitsPerSample: 16)
+                }
+            } catch {
+                errors.append(error)
+            }
         }
 
-        // If already WAV/MP3/MPEG, return directly; otherwise wrap raw L16 PCM 24kHz mono in WAV header
-        if mimeType.lowercased().contains("wav") {
-            return rawAudio
-        }
-        return Self.wrapPCMAsWAV(pcmData: rawAudio, sampleRate: 24000, channels: 1, bitsPerSample: 16)
+        throw pickMostRelevantError(errors)
     }
 
     // MARK: - Networking Helpers

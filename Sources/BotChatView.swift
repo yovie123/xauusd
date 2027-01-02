@@ -324,13 +324,6 @@ struct BotChatView: View {
             // Horizontal compact options strip
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    // AI Ideas Quick Button
-                    Button {
-                        vm.openIdeaBrainstormer()
-                    } label: {
-                        optionPill(icon: "lightbulb.fill", title: vm.l10n.askAIIdeasButton, color: .yellow)
-                    }
-
                     // Mode Toggle: Story 3D vs Song MV 3D
                     Button {
                         vm.contentMode = (vm.contentMode == .storyCartoon) ? .songMusicVideo : .storyCartoon
